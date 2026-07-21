@@ -12,6 +12,10 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <title>WorkTrack Pro | Worker Attendance Management System</title>
+<!-- ============== FIREBASE SDK (Google Login + Cloud Sync) ============== -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <style>
 /* ===================== ROOT / THEME ===================== */
 :root{
@@ -488,6 +492,53 @@ html.dark .auth-field input{background:rgba(255,255,255,0.04);}
 .auth-switch{ text-align:center; font-size:12.5px; color:var(--text-muted); margin-top:16px;}
 .auth-switch a{ color:var(--primary); font-weight:700; cursor:pointer; text-decoration:none;}
 .auth-hint{ text-align:center; font-size:11px; color:var(--text-faint); margin-top:10px; line-height:1.5;}
+
+/* ===================== GOOGLE / CLOUD SYNC ===================== */
+.btn-google{
+  width:100%; padding:13px; border-radius:13px; font-size:14.5px; font-weight:700;
+  background:#fff; color:#3c4043; border:1.5px solid #dadce0;
+  display:flex; align-items:center; justify-content:center; gap:10px; cursor:pointer;
+  box-shadow:0 1px 2px rgba(0,0,0,0.08);
+}
+.btn-google:active{transform:scale(.97);}
+.btn-google svg{width:19px;height:19px;}
+.auth-divider{ display:flex; align-items:center; gap:10px; margin:18px 0; color:var(--text-faint); font-size:11.5px; font-weight:700; text-transform:uppercase;}
+.auth-divider::before,.auth-divider::after{content:""; flex:1; height:1px; background:var(--card-border);}
+.sync-banner{
+  display:flex; align-items:center; gap:10px; padding:11px 13px; border-radius:13px;
+  background:var(--green-tint); color:var(--green); font-size:12px; font-weight:700; margin-bottom:14px;
+}
+.sync-banner.offline{background:var(--amber-tint); color:var(--amber);}
+.sync-banner svg{width:16px;height:16px; flex-shrink:0;}
+.sync-banner .sb-text{flex:1;}
+.sync-banner .sb-text small{display:block; font-weight:500; opacity:.85; font-size:10.5px; margin-top:1px;}
+.gacc-avatar{width:38px;height:38px;border-radius:50%; object-fit:cover; flex-shrink:0; background:var(--primary-tint); display:flex;align-items:center;justify-content:center; color:var(--primary); font-weight:800;}
+
+/* ===================== ADVANCE PAYMENTS ===================== */
+.adv-summary-row{display:flex; gap:8px; margin:10px 0;}
+.adv-summary-row .sal-chip{cursor:default;}
+.adv-net-box{
+  display:flex; justify-content:space-between; align-items:center;
+  padding:10px 12px; border-radius:12px; background:var(--primary-tint); margin-top:10px;
+}
+.adv-net-box b{color:var(--primary); font-size:15px;}
+.adv-net-box span{font-size:11.5px; color:var(--text-muted); font-weight:700;}
+.adv-add-btn{
+  margin-top:10px; width:100%; padding:10px; border-radius:11px; border:1.5px dashed var(--primary);
+  background:var(--primary-tint); color:var(--primary); font-weight:700; font-size:12.5px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; gap:6px;
+}
+.adv-add-btn:active{transform:scale(.97);}
+.adv-list-row{
+  display:flex; justify-content:space-between; align-items:center; padding:9px 10px; border-radius:10px;
+  font-size:12.5px; margin-bottom:6px; background:var(--bg);
+}
+html.dark .adv-list-row{background:rgba(255,255,255,0.03);}
+.adv-list-row .adv-del{color:var(--red); cursor:pointer; width:26px; height:26px; border-radius:8px; display:flex; align-items:center; justify-content:center; border:none; background:var(--red-tint);}
+.adv-list-row .adv-del svg{width:13px;height:13px;}
+.adv-list-left b{display:block; font-size:13px;}
+.adv-list-left span{font-size:10.5px; color:var(--text-muted);}
+#advanceModal .modal-box{max-width:480px; margin:0 auto;}
 </style>
 </head>
 <body>
@@ -525,8 +576,22 @@ html.dark .auth-field input{background:rgba(255,255,255,0.04);}
   <div class="auth-box">
     <div class="auth-logo"><svg width="30" height="30"><use href="#ic-logo"/></svg></div>
 
-    <!-- SETUP MODE (first time only) -->
-    <div id="authSetupPanel">
+    <!-- GOOGLE SIGN-IN (cloud sync — data available on every device) -->
+    <div id="authGooglePanel">
+      <h2>Welcome</h2>
+      <p class="auth-sub">Google se login karein — data cloud me safe rahega, sabhi devices par</p>
+      <button class="btn-google" id="googleSignInBtn" onclick="googleSignIn()">
+        <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.9 32.3 29.4 35 24 35c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.5 5.1 29.5 3 24 3 12.4 3 3 12.4 3 24s9.4 21 21 21 21-9.4 21-21c0-1.2-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.9 18.9 13 24 13c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.5 7.1 29.5 5 24 5c-7.4 0-13.8 4.1-17.1 10.1z"/><path fill="#4CAF50" d="M24 45c5.4 0 10.3-2.1 14-5.5l-6.5-5.4C29.3 35.6 26.8 36.5 24 36.5c-5.3 0-9.8-3.4-11.4-8.1l-6.6 5.1C9.9 40.6 16.4 45 24 45z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-1 2.9-3 5.3-5.7 6.9l6.5 5.4C39.9 37.9 45 32 45 24c0-1.2-.1-2.4-.4-3.5z"/></svg>
+        Continue with Google
+      </button>
+      <p class="auth-hint">Aapke Google account se linked ek secure cloud copy ban jaayegi — phone kho jaaye ya badle to bhi data safe rahega.</p>
+      <div class="auth-divider">Or use offline login</div>
+      <button class="btn btn-outline btn-block" onclick="showOfflineAuth()"><svg><use href="#ic-idcard"/></svg> Continue Offline (this device only)</button>
+    </div>
+
+    <!-- SETUP MODE (first time only, offline) -->
+    <div id="authSetupPanel" style="display:none">
+      <button class="back-btn" style="margin-bottom:14px" onclick="showGoogleAuth()"><svg><use href="#ic-back"/></svg></button>
       <h2>Create Login</h2>
       <p class="auth-sub">पहली बार सेटअप करें / Set up your admin login</p>
       <div class="auth-error" id="setupError"></div>
@@ -546,8 +611,9 @@ html.dark .auth-field input{background:rgba(255,255,255,0.04);}
       <p class="auth-hint">Ye login sirf isी device par kaam karega (LocalStorage based). Password bhool jaayein to Settings &gt; Clear Data se reset karna padega.</p>
     </div>
 
-    <!-- LOGIN MODE (returning user) -->
+    <!-- LOGIN MODE (returning offline user) -->
     <div id="authLoginPanel" style="display:none">
+      <button class="back-btn" style="margin-bottom:14px" onclick="showGoogleAuth()"><svg><use href="#ic-back"/></svg></button>
       <h2>Welcome Back</h2>
       <p class="auth-sub">लॉग इन करें / Login to continue</p>
       <div class="auth-error" id="loginError"></div>
@@ -737,6 +803,19 @@ html.dark .auth-field input{background:rgba(255,255,255,0.04);}
 
       <div id="salaryListWrap"></div>
 
+      <div class="dash-grid" style="margin-top:6px">
+        <div class="glass dash-card dc-amber">
+          <div class="dc-icon"><svg><use href="#ic-money"/></svg></div>
+          <div class="dc-val" id="grandAdvVal">₹0</div>
+          <div class="dc-label">Total Advance Paid</div>
+        </div>
+        <div class="glass dash-card dc-green">
+          <div class="dc-icon"><svg><use href="#ic-salary"/></svg></div>
+          <div class="dc-val" id="grandNetVal">₹0</div>
+          <div class="dc-label">Net Payable</div>
+        </div>
+      </div>
+
       <div class="grand-total glass" id="grandTotalBox">
         <div>
           <h3>Grand Total Salary</h3>
@@ -753,6 +832,35 @@ html.dark .auth-field input{background:rgba(255,255,255,0.04);}
         <div>
           <h2>Settings</h2>
           <p>सेटिंग्स / App preferences</p>
+        </div>
+      </div>
+
+      <div class="sync-banner" id="syncBanner">
+        <svg><use href="#ic-backup"/></svg>
+        <div class="sb-text">Checking sync status...</div>
+      </div>
+
+      <div class="glass settings-list" id="googleAccountBox" style="display:none; margin-bottom:14px;">
+        <div class="set-item">
+          <div class="set-left">
+            <img class="gacc-avatar" id="gaccAvatar" src="">
+            <div class="set-text"><b id="gaccName">-</b><span id="gaccEmail">-</span></div>
+          </div>
+        </div>
+        <div class="set-item" onclick="confirmGoogleSignOut()" style="cursor:pointer">
+          <div class="set-left">
+            <div class="set-icon purple"><svg><use href="#ic-back"/></svg></div>
+            <div class="set-text"><b>Sign Out of Google</b><span>Data stays safe in the cloud</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass settings-list" id="offlineAccountBox">
+        <div class="set-item" onclick="startGoogleLinkFromSettings()" style="cursor:pointer">
+          <div class="set-left">
+            <div class="set-icon purple"><svg><use href="#ic-backup"/></svg></div>
+            <div class="set-text"><b>Enable Google Cloud Sync</b><span>Backup & sync data with Google</span></div>
+          </div>
         </div>
       </div>
 
@@ -833,6 +941,31 @@ html.dark .auth-field input{background:rgba(255,255,255,0.04);}
   </div>
 </div>
 
+<!-- Advance Payment Modal -->
+<div class="modal-overlay" id="advanceModal">
+  <div class="modal-box">
+    <div class="modal-icon" style="background:var(--amber-tint); color:var(--amber)"><svg><use href="#ic-money"/></svg></div>
+    <h3>Add Advance Payment</h3>
+    <p id="advWorkerLabel">Worker</p>
+    <div class="field" style="margin-top:16px;">
+      <label>Amount (₹) *</label>
+      <input type="number" id="advAmount" placeholder="e.g. 1000" min="1">
+    </div>
+    <div class="field">
+      <label>Date *</label>
+      <input type="date" id="advDate">
+    </div>
+    <div class="field">
+      <label>Note (optional)</label>
+      <input type="text" id="advNote" placeholder="e.g. Diwali advance">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary btn-block" onclick="closeAdvanceModal()">Cancel</button>
+      <button class="btn btn-primary btn-block" onclick="saveAdvancePayment()"><svg><use href="#ic-check"/></svg> Save</button>
+    </div>
+  </div>
+</div>
+
 <!-- Toast -->
 <div class="toast" id="toast"><svg><use href="#ic-check"/></svg><span id="toastMsg"></span></div>
 
@@ -847,6 +980,63 @@ const LS_ATTEND = 'wtp_attendance';
 const LS_SETTINGS = 'wtp_settings';
 const LS_AUTH = 'wtp_auth';
 const LS_SESSION = 'wtp_session';
+const LS_ADVANCES = 'wtp_advances';
+const LS_AUTHMODE = 'wtp_authmode'; // 'google' | 'offline'
+
+/* ======================================================
+   FIREBASE (Google Login + Cloud Sync)
+   ------------------------------------------------------
+   1) Go to https://console.firebase.google.com → create a project
+   2) Project Settings → General → "Your apps" → Add a Web app → copy the config below
+   3) Authentication → Sign-in method → enable "Google"
+   4) Firestore Database → Create database (start in production mode) and
+      set rules so each user can only read/write their own document, e.g:
+
+      rules_version = '2';
+      service cloud.firestore {
+        match /databases/{database}/documents {
+          match /users/{uid} {
+            allow read, write: if request.auth != null && request.auth.uid == uid;
+          }
+        }
+      }
+   ====================================================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyDxNda44VP8YIPyTduJkm1E9SEDvUhc5d8",
+  authDomain: "worktrackpro-9e179.firebaseapp.com",
+  projectId: "worktrackpro-9e179",
+  storageBucket: "worktrackpro-9e179.firebasestorage.app",
+  messagingSenderId: "491619430204",
+  appId: "1:491619430204:web:c4d026a11c93961c277839"
+};
+
+let fbApp = null, fbAuth = null, fbDb = null, googleProvider = null;
+let firebaseReady = false;
+let currentGoogleUser = null;   // firebase user object once signed in
+let cloudSyncing = false;
+let cloudSaveTimer = null;
+
+function isFirebaseConfigured(){
+  return firebaseConfig.apiKey && firebaseConfig.apiKey.indexOf('YOUR_') !== 0;
+}
+
+function initFirebase(){
+  if(!isFirebaseConfigured()){
+    // No real Firebase project has been plugged in yet — app runs in offline-only mode.
+    console.warn('WorkTrack Pro: Firebase config not set. Google login/cloud sync is disabled until you add your firebaseConfig.');
+    return;
+  }
+  try{
+    fbApp = firebase.initializeApp(firebaseConfig);
+    fbAuth = firebase.auth();
+    fbDb = firebase.firestore();
+    googleProvider = new firebase.auth.GoogleAuthProvider();
+    firebaseReady = true;
+  }catch(e){
+    console.error('Firebase init failed', e);
+  }
+}
+initFirebase();
 
 /* ---------- Simple client-side hash (NOT cryptographically secure,
    this is a local single-file app with no backend/server) ---------- */
@@ -860,18 +1050,59 @@ function simpleHash(str){
 let workers = loadJSON(LS_WORKERS, []);
 let attendance = loadJSON(LS_ATTEND, {});          // { "YYYY-MM-DD": { workerId: status } }
 let settings = loadJSON(LS_SETTINGS, {dark:false});
+let advances = loadJSON(LS_ADVANCES, {});          // { workerId: [ {id, date, amount, note} ] }
 let editingWorkerId = null;
 let uploadedPhotoData = null;
 let confirmCallback = null;
 let selectedDate = null; // set to today after todayStr() is defined below
+let advanceWorkerId = null;
 
 function loadJSON(key, fallback){
   try{ const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
   catch(e){ return fallback; }
 }
-function saveWorkers(){ localStorage.setItem(LS_WORKERS, JSON.stringify(workers)); }
-function saveAttendance(){ localStorage.setItem(LS_ATTEND, JSON.stringify(attendance)); }
-function saveSettings(){ localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); }
+function saveWorkers(){ localStorage.setItem(LS_WORKERS, JSON.stringify(workers)); syncToCloud(); }
+function saveAttendance(){ localStorage.setItem(LS_ATTEND, JSON.stringify(attendance)); syncToCloud(); }
+function saveSettings(){ localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); syncToCloud(); }
+function saveAdvances(){ localStorage.setItem(LS_ADVANCES, JSON.stringify(advances)); syncToCloud(); }
+
+/* ---------- Cloud Sync (debounced push to Firestore) ---------- */
+function syncToCloud(){
+  if(!firebaseReady || !currentGoogleUser) return;
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = setTimeout(()=>{
+    const payload = { workers, attendance, settings, advances, updatedAt: new Date().toISOString() };
+    setSyncBanner('syncing');
+    fbDb.collection('users').doc(currentGoogleUser.uid).set(payload, {merge:false})
+      .then(()=> setSyncBanner('synced'))
+      .catch(err=>{ console.error('Cloud sync failed', err); setSyncBanner('error'); });
+  }, 700);
+}
+
+function setSyncBanner(state){
+  const banner = document.getElementById('syncBanner');
+  if(!banner) return;
+  if(!firebaseReady){
+    banner.className = 'sync-banner offline';
+    banner.innerHTML = '<svg><use href="#ic-idcard"/></svg><div class="sb-text">Offline mode<small>Google cloud sync not configured for this app yet</small></div>';
+    return;
+  }
+  if(!currentGoogleUser){
+    banner.className = 'sync-banner offline';
+    banner.innerHTML = '<svg><use href="#ic-idcard"/></svg><div class="sb-text">Offline mode<small>Data is saved only on this device</small></div>';
+    return;
+  }
+  if(state==='syncing'){
+    banner.className = 'sync-banner';
+    banner.innerHTML = '<svg><use href="#ic-backup"/></svg><div class="sb-text">Syncing to cloud...<small>'+escapeHtml(currentGoogleUser.email||'')+'</small></div>';
+  } else if(state==='error'){
+    banner.className = 'sync-banner offline';
+    banner.innerHTML = '<svg><use href="#ic-warn"/></svg><div class="sb-text">Sync failed<small>Check your internet connection</small></div>';
+  } else {
+    banner.className = 'sync-banner';
+    banner.innerHTML = '<svg><use href="#ic-check"/></svg><div class="sb-text">Synced to Google account<small>'+escapeHtml(currentGoogleUser.email||'')+'</small></div>';
+  }
+}
 
 /* ---------- Date Helpers ---------- */
 function pad(n){ return n<10 ? '0'+n : ''+n; }
@@ -927,7 +1158,11 @@ function showView(id){
   if(id==='home'){ syncDateInputUI(); renderDashboard(); renderWorkerList(); }
   if(id==='history'){ renderHistory(); }
   if(id==='salary'){ renderSalary(); }
-  if(id==='settings'){ document.getElementById('darkToggle').checked = !!settings.dark; }
+  if(id==='settings'){
+    document.getElementById('darkToggle').checked = !!settings.dark;
+    setSyncBanner(currentGoogleUser ? 'synced' : null);
+    populateGoogleAccountUI(currentGoogleUser);
+  }
 }
 
 function toggleMenu(){
@@ -1166,7 +1401,8 @@ function deleteWorker(id){
   btn.onclick = function(){
     workers = workers.filter(x=>x.id!==id);
     Object.keys(attendance).forEach(date=>{ delete attendance[date][id]; });
-    saveWorkers(); saveAttendance();
+    delete advances[id];
+    saveWorkers(); saveAttendance(); saveAdvances();
     closeConfirm();
     renderDashboard(); renderWorkerList();
     showToast('Worker deleted', 'info');
@@ -1255,6 +1491,63 @@ function renderHistory(){
   }).join('');
 }
 
+/* ---------- Advance Payments ---------- */
+function computeAdvanceStats(workerId, monthFilter){
+  const list = (advances[workerId]||[]).filter(a=> !monthFilter || monthStr(a.date)===monthFilter);
+  const sorted = list.slice().sort((a,b)=> b.date.localeCompare(a.date));
+  const total = sorted.reduce((sum,a)=> sum + Number(a.amount||0), 0);
+  return {total, list: sorted};
+}
+
+function openAdvanceModal(workerId){
+  const w = workers.find(x=>x.id===workerId);
+  if(!w) return;
+  advanceWorkerId = workerId;
+  document.getElementById('advWorkerLabel').textContent = `${w.name} (${w.id}) ke liye advance payment jodein`;
+  document.getElementById('advAmount').value = '';
+  document.getElementById('advDate').value = todayStr();
+  document.getElementById('advDate').max = todayStr();
+  document.getElementById('advNote').value = '';
+  document.getElementById('advanceModal').classList.add('open');
+}
+function closeAdvanceModal(){
+  document.getElementById('advanceModal').classList.remove('open');
+  advanceWorkerId = null;
+}
+function saveAdvancePayment(){
+  const amount = document.getElementById('advAmount').value.trim();
+  const date = document.getElementById('advDate').value;
+  const note = document.getElementById('advNote').value.trim();
+  if(!advanceWorkerId) return;
+  if(!amount || isNaN(amount) || Number(amount)<=0){ showToast('Please enter a valid amount', 'error'); return; }
+  if(!date){ showToast('Please select a date', 'error'); return; }
+
+  if(!advances[advanceWorkerId]) advances[advanceWorkerId] = [];
+  advances[advanceWorkerId].push({
+    id: 'ADV'+Date.now(),
+    date, amount: Number(amount), note
+  });
+  saveAdvances();
+  closeAdvanceModal();
+  renderSalary();
+  const w = workers.find(x=>x.id===advanceWorkerId);
+  showToast(`₹${Number(amount).toLocaleString('en-IN')} advance saved for ${w?w.name:''} ✓`, 'success');
+}
+function deleteAdvance(workerId, advId){
+  document.getElementById('confirmTitle').textContent = 'Delete Advance Entry?';
+  document.getElementById('confirmMsg').textContent = 'This advance payment record will be permanently removed.';
+  const btn = document.getElementById('confirmActionBtn');
+  btn.textContent = 'Delete';
+  btn.onclick = function(){
+    advances[workerId] = (advances[workerId]||[]).filter(a=>a.id!==advId);
+    saveAdvances();
+    closeConfirm();
+    renderSalary();
+    showToast('Advance entry deleted', 'info');
+  };
+  openConfirm();
+}
+
 /* ---------- Salary ---------- */
 function renderSalary(){
   const monthFilter = document.getElementById('salMonth').value;
@@ -1268,11 +1561,24 @@ function renderSalary(){
     return;
   }
 
-  let grandTotal = 0;
+  let grandTotal = 0, grandAdvance = 0;
   wrap.innerHTML = workers.map(w=>{
     const s = computeStats(w.id, monthFilter);
     const salary = (s.present*Number(w.wage)) + (s.half*Number(w.wage)/2);
+    const adv = computeAdvanceStats(w.id, monthFilter);
+    const net = salary - adv.total;
     grandTotal += salary;
+    grandAdvance += adv.total;
+
+    const advRows = adv.list.map(a=>`
+      <div class="adv-list-row">
+        <div class="adv-list-left">
+          <b>₹${Number(a.amount).toLocaleString('en-IN')}</b>
+          <span>${formatDisplayDate(a.date)}${a.note?' • '+escapeHtml(a.note):''}</span>
+        </div>
+        <button class="adv-del" onclick="deleteAdvance('${w.id}','${a.id}')"><svg><use href="#ic-x"/></svg></button>
+      </div>`).join('') || '<p style="font-size:11.5px;color:var(--text-faint);text-align:center;padding:8px">No advance payments yet</p>';
+
     return `
     <div class="glass salary-card">
       <div class="sal-head">
@@ -1288,25 +1594,49 @@ function renderSalary(){
         <span class="sal-chip" style="background:var(--purple-tint);color:var(--purple)">Leave: ${s.leave}</span>
         <span class="sal-chip" style="background:var(--red-tint);color:var(--red)">Absent: ${s.absent}</span>
       </div>
+
+      <div class="adv-net-box">
+        <span>Advance Paid</span>
+        <b style="color:var(--amber)">₹${Math.round(adv.total).toLocaleString('en-IN')}</b>
+      </div>
+      <div class="adv-net-box">
+        <span>Net Payable</span>
+        <b>₹${Math.round(net).toLocaleString('en-IN')}</b>
+      </div>
+
+      <button class="adv-add-btn" onclick="openAdvanceModal('${w.id}')"><svg width="14" height="14"><use href="#ic-plus"/></svg> Add Advance Payment</button>
+
+      <details class="datewise" style="margin-top:8px">
+        <summary>💰 View Advance Payment History</summary>
+        <div class="datewise-list">${advRows}</div>
+      </details>
     </div>`;
   }).join('');
 
   document.getElementById('grandTotalVal').textContent = '₹'+Math.round(grandTotal).toLocaleString('en-IN');
+  const netEl = document.getElementById('grandNetVal');
+  if(netEl) netEl.textContent = '₹'+Math.round(grandTotal-grandAdvance).toLocaleString('en-IN');
+  const advEl = document.getElementById('grandAdvVal');
+  if(advEl) advEl.textContent = '₹'+Math.round(grandAdvance).toLocaleString('en-IN');
 }
 
 function printSalary(){
   const monthFilter = document.getElementById('salMonth').value;
   const monthLabel = monthFilter ? monthFilter : 'All Time';
   let rows = '';
-  let grandTotal = 0;
+  let grandTotal = 0, grandAdvance = 0;
   workers.forEach(w=>{
     const s = computeStats(w.id, monthFilter);
     const salary = (s.present*Number(w.wage)) + (s.half*Number(w.wage)/2);
-    grandTotal += salary;
+    const adv = computeAdvanceStats(w.id, monthFilter);
+    const net = salary - adv.total;
+    grandTotal += salary; grandAdvance += adv.total;
     rows += `<tr>
       <td>${escapeHtml(w.name)}</td><td>${w.id}</td><td>₹${w.wage}</td>
       <td>${s.present}</td><td>${s.half}</td><td>${s.leave}</td><td>${s.absent}</td>
-      <td><b>₹${Math.round(salary).toLocaleString('en-IN')}</b></td>
+      <td>₹${Math.round(salary).toLocaleString('en-IN')}</td>
+      <td>₹${Math.round(adv.total).toLocaleString('en-IN')}</td>
+      <td><b>₹${Math.round(net).toLocaleString('en-IN')}</b></td>
     </tr>`;
   });
   document.getElementById('print-area').innerHTML = `
@@ -1315,11 +1645,14 @@ function printSalary(){
     <table style="width:100%;border-collapse:collapse;font-family:sans-serif;font-size:13px;margin-top:14px">
       <thead><tr style="background:#2563EB;color:#fff">
         <th style="padding:8px;text-align:left">Name</th><th style="padding:8px">ID</th><th style="padding:8px">Wage</th>
-        <th style="padding:8px">Present</th><th style="padding:8px">Half</th><th style="padding:8px">Leave</th><th style="padding:8px">Absent</th><th style="padding:8px">Salary</th>
+        <th style="padding:8px">Present</th><th style="padding:8px">Half</th><th style="padding:8px">Leave</th><th style="padding:8px">Absent</th>
+        <th style="padding:8px">Gross Salary</th><th style="padding:8px">Advance Paid</th><th style="padding:8px">Net Payable</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>
-    <h3 style="font-family:sans-serif;margin-top:16px">Grand Total: ₹${Math.round(grandTotal).toLocaleString('en-IN')}</h3>
+    <h3 style="font-family:sans-serif;margin-top:16px">Grand Total Salary: ₹${Math.round(grandTotal).toLocaleString('en-IN')}</h3>
+    <h3 style="font-family:sans-serif;margin-top:6px;color:#d97706">Total Advance Paid: ₹${Math.round(grandAdvance).toLocaleString('en-IN')}</h3>
+    <h3 style="font-family:sans-serif;margin-top:6px;color:#16a34a">Net Payable: ₹${Math.round(grandTotal-grandAdvance).toLocaleString('en-IN')}</h3>
   `;
   const styleRows = document.querySelectorAll('#print-area td, #print-area th');
   styleRows.forEach(el=>el.style.border='1px solid #ddd');
@@ -1328,15 +1661,26 @@ function printSalary(){
 
 function downloadCSV(){
   const monthFilter = document.getElementById('salMonth').value;
-  let csv = 'Worker Name,Worker ID,Department,Daily Wage,Present Days,Half Days,Leave Days,Absent Days,Total Salary\n';
-  let grandTotal = 0;
+  let csv = 'Worker Name,Worker ID,Department,Daily Wage,Present Days,Half Days,Leave Days,Absent Days,Gross Salary,Advance Paid,Net Payable\n';
+  let grandTotal = 0, grandAdvance = 0;
   workers.forEach(w=>{
     const s = computeStats(w.id, monthFilter);
     const salary = (s.present*Number(w.wage)) + (s.half*Number(w.wage)/2);
-    grandTotal += salary;
-    csv += `"${w.name}","${w.id}","${w.dept||''}",${w.wage},${s.present},${s.half},${s.leave},${s.absent},${Math.round(salary)}\n`;
+    const adv = computeAdvanceStats(w.id, monthFilter);
+    const net = salary - adv.total;
+    grandTotal += salary; grandAdvance += adv.total;
+    csv += `"${w.name}","${w.id}","${w.dept||''}",${w.wage},${s.present},${s.half},${s.leave},${s.absent},${Math.round(salary)},${Math.round(adv.total)},${Math.round(net)}\n`;
   });
-  csv += `,,,,,,,Grand Total,${Math.round(grandTotal)}\n`;
+  csv += `,,,,,,,,Grand Total,${Math.round(grandAdvance)},${Math.round(grandTotal-grandAdvance)}\n`;
+
+  // Also append a full advance-payment log (date-wise, all workers)
+  csv += `\nAdvance Payment Log\nWorker Name,Worker ID,Date,Amount,Note\n`;
+  workers.forEach(w=>{
+    const adv = computeAdvanceStats(w.id, monthFilter);
+    adv.list.forEach(a=>{
+      csv += `"${w.name}","${w.id}",${a.date},${Math.round(a.amount)},"${(a.note||'').replace(/"/g,'')}"\n`;
+    });
+  });
 
   const blob = new Blob([csv], {type:'text/csv'});
   const url = URL.createObjectURL(blob);
@@ -1363,7 +1707,7 @@ function toggleDark(){
 }
 
 function triggerBackup(){
-  const data = {workers, attendance, settings, exportedAt:new Date().toISOString()};
+  const data = {workers, attendance, settings, advances, exportedAt:new Date().toISOString()};
   const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -1392,7 +1736,8 @@ function handleRestore(e){
         workers = data.workers || [];
         attendance = data.attendance || {};
         settings = data.settings || {dark:false};
-        saveWorkers(); saveAttendance(); saveSettings();
+        advances = data.advances || {};
+        saveWorkers(); saveAttendance(); saveSettings(); saveAdvances();
         applyDarkMode();
         closeConfirm();
         showView('home');
@@ -1413,8 +1758,14 @@ function confirmClearData(){
   btn.onclick = function(){
     localStorage.removeItem(LS_WORKERS);
     localStorage.removeItem(LS_ATTEND);
+    localStorage.removeItem(LS_ADVANCES);
     localStorage.removeItem(LS_AUTH);
     localStorage.removeItem(LS_SESSION);
+    localStorage.removeItem(LS_AUTHMODE);
+    if(firebaseReady && currentGoogleUser){
+      fbDb.collection('users').doc(currentGoogleUser.uid).delete().catch(()=>{});
+      fbAuth.signOut();
+    }
     closeConfirm();
     location.reload();
   };
@@ -1435,6 +1786,8 @@ function initApp(){
   syncDateInputUI();
   renderDashboard();
   renderWorkerList();
+  setSyncBanner(currentGoogleUser ? 'synced' : null);
+  populateGoogleAccountUI(currentGoogleUser);
 
   // patch add-new-worker button to reset form
   document.querySelectorAll('[onclick="showView(\'add\')"]').forEach(btn=>{
@@ -1443,30 +1796,154 @@ function initApp(){
 }
 
 /* ======================================================
-   AUTHENTICATION (local device-only login lock)
+   AUTHENTICATION
+   - Google mode: Firebase Auth + Firestore cloud sync (data follows the account)
+   - Offline mode: local device-only username/password lock (LocalStorage only)
    ====================================================== */
+function showGoogleAuth(){
+  document.getElementById('authGooglePanel').style.display = 'block';
+  document.getElementById('authSetupPanel').style.display = 'none';
+  document.getElementById('authLoginPanel').style.display = 'none';
+}
+function showOfflineAuth(){
+  document.getElementById('authGooglePanel').style.display = 'none';
+  const authData = loadJSON(LS_AUTH, null);
+  document.getElementById('authSetupPanel').style.display = authData ? 'none' : 'block';
+  document.getElementById('authLoginPanel').style.display = authData ? 'block' : 'none';
+}
+
+function googleSignIn(){
+  if(!firebaseReady){
+    showToast('Google login is not configured yet — add your Firebase project details in the code', 'error');
+    return;
+  }
+  const btn = document.getElementById('googleSignInBtn');
+  if(btn) btn.style.opacity = '.6';
+  fbAuth.signInWithPopup(googleProvider)
+    .catch(err=>{
+      console.error(err);
+      showToast('Google sign-in failed. Please try again.', 'error');
+    })
+    .finally(()=>{ if(btn) btn.style.opacity = '1'; });
+}
+
+function loadCloudData(uid){
+  return fbDb.collection('users').doc(uid).get().then(doc=>{
+    if(doc.exists){
+      const data = doc.data();
+      workers = data.workers || [];
+      attendance = data.attendance || {};
+      settings = data.settings || {dark:false};
+      advances = data.advances || {};
+      localStorage.setItem(LS_WORKERS, JSON.stringify(workers));
+      localStorage.setItem(LS_ATTEND, JSON.stringify(attendance));
+      localStorage.setItem(LS_SETTINGS, JSON.stringify(settings));
+      localStorage.setItem(LS_ADVANCES, JSON.stringify(advances));
+    } else {
+      // First time signing in with Google on this device — push whatever
+      // local data already exists (if any) up to Firestore as the starting point.
+      return fbDb.collection('users').doc(uid).set({
+        workers, attendance, settings, advances, updatedAt: new Date().toISOString()
+      });
+    }
+  });
+}
+
+function populateGoogleAccountUI(user){
+  const box = document.getElementById('googleAccountBox');
+  const offBox = document.getElementById('offlineAccountBox');
+  if(!box) return;
+  if(user){
+    box.style.display = 'block';
+    if(offBox) offBox.style.display = 'none';
+    document.getElementById('gaccName').textContent = user.displayName || 'Google Account';
+    document.getElementById('gaccEmail').textContent = user.email || '';
+    const av = document.getElementById('gaccAvatar');
+    if(user.photoURL){ av.src = user.photoURL; av.style.display='block'; }
+    else { av.removeAttribute('src'); }
+  } else {
+    box.style.display = 'none';
+    if(offBox) offBox.style.display = 'block';
+  }
+}
+
+function confirmGoogleSignOut(){
+  document.getElementById('confirmTitle').textContent = 'Sign Out of Google?';
+  document.getElementById('confirmMsg').textContent = 'Your data stays safely saved in your Google account\'s cloud storage. You can sign back in anytime to continue.';
+  const btn = document.getElementById('confirmActionBtn');
+  btn.textContent = 'Sign Out';
+  btn.onclick = function(){
+    localStorage.removeItem(LS_AUTHMODE);
+    localStorage.removeItem(LS_SESSION);
+    closeConfirm();
+    fbAuth.signOut().finally(()=> location.reload());
+  };
+  openConfirm();
+}
+
+function startGoogleLinkFromSettings(){
+  if(!firebaseReady){
+    showToast('Google login is not configured yet for this app', 'error');
+    return;
+  }
+  fbAuth.signInWithPopup(googleProvider).catch(err=>{
+    console.error(err);
+    showToast('Google sign-in failed. Please try again.', 'error');
+  });
+}
+
 function checkAuth(){
+  applyDarkMode();
+
+  if(firebaseReady){
+    fbAuth.onAuthStateChanged(function(user){
+      if(user){
+        currentGoogleUser = user;
+        localStorage.setItem(LS_AUTHMODE, 'google');
+        localStorage.setItem(LS_SESSION, 'active');
+        loadCloudData(user.uid).finally(()=>{
+          document.getElementById('authScreen').style.display = 'none';
+          initApp();
+          populateGoogleAccountUI(user);
+          setSyncBanner('synced');
+          showToast('Signed in as ' + (user.displayName||user.email) + ' ✓', 'success');
+        });
+      } else {
+        currentGoogleUser = null;
+        populateGoogleAccountUI(null);
+        if(localStorage.getItem(LS_AUTHMODE)==='google'){
+          // was signed in with Google before but session ended — show login screen again
+          localStorage.removeItem(LS_SESSION);
+        }
+        checkOfflineAuth();
+      }
+    });
+  } else {
+    checkOfflineAuth();
+  }
+}
+
+function checkOfflineAuth(){
   const authData = loadJSON(LS_AUTH, null);
   const sessionActive = localStorage.getItem(LS_SESSION) === 'active';
+  const authMode = localStorage.getItem(LS_AUTHMODE);
 
-  if(sessionActive && authData){
-    // already logged in on this device
+  if(sessionActive && authData && authMode!=='google'){
+    // already logged in on this device (offline mode)
     document.getElementById('authScreen').style.display = 'none';
     initApp();
     return;
   }
 
   document.getElementById('authScreen').style.display = 'flex';
-  applyDarkMode();
 
-  if(!authData){
-    // first time - show setup panel
-    document.getElementById('authSetupPanel').style.display = 'block';
-    document.getElementById('authLoginPanel').style.display = 'none';
+  if(!firebaseReady){
+    // No Firebase project configured — skip the Google option entirely
+    document.getElementById('authGooglePanel').style.display = 'none';
+    document.getElementById('authSetupPanel').style.display = authData ? 'none' : 'block';
+    document.getElementById('authLoginPanel').style.display = authData ? 'block' : 'none';
   } else {
-    // returning user - show login panel
-    document.getElementById('authSetupPanel').style.display = 'none';
-    document.getElementById('authLoginPanel').style.display = 'block';
+    showGoogleAuth();
   }
 }
 
@@ -1484,6 +1961,7 @@ function handleSetupSubmit(){
   const authData = { username: uname, passHash: simpleHash(pass), createdAt: new Date().toISOString() };
   localStorage.setItem(LS_AUTH, JSON.stringify(authData));
   localStorage.setItem(LS_SESSION, 'active');
+  localStorage.setItem(LS_AUTHMODE, 'offline');
 
   document.getElementById('authScreen').style.display = 'none';
   initApp();
@@ -1506,6 +1984,7 @@ function handleLoginSubmit(){
   }
 
   localStorage.setItem(LS_SESSION, 'active');
+  localStorage.setItem(LS_AUTHMODE, 'offline');
   document.getElementById('authScreen').style.display = 'none';
   document.getElementById('loginPassword').value = '';
   initApp();
@@ -1513,6 +1992,8 @@ function handleLoginSubmit(){
 }
 
 function confirmLogout(){
+  const isGoogle = localStorage.getItem(LS_AUTHMODE)==='google';
+  if(isGoogle){ confirmGoogleSignOut(); return; }
   document.getElementById('confirmTitle').textContent = 'Logout?';
   document.getElementById('confirmMsg').textContent = 'You will need your username and password to login again on this device.';
   const btn = document.getElementById('confirmActionBtn');
